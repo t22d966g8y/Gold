@@ -165,7 +165,7 @@ details.more .hint{margin-top:4px}
     <div class="sum"><span class="lbl">隔夜（距基準 ≥ 12 小時）</span><span id="accN">--</span></div>
     <div class="sum"><span class="lbl">盤中（下一次調價）</span><span id="accD">--</span></div>
     <div class="sum"><span class="lbl">最近一筆</span><span id="accL">--</span></div>
-    <details class="more"><summary></summary><div class="hint">每次即時偵測到永豐調價時，會用調價前的基準預估這次牌價，並記錄誤差。要累積隔夜紀錄，需在平日 09:00 開盤前後開著頁面；手機偶爾打開時不太會累積。</div></details>
+    <details class="more"><summary></summary><div class="hint">每次偵測到永豐調價時，會用調價前的基準預估這次牌價，並記錄誤差。中繼站排程啟用後，紀錄由中繼站每分鐘自動累積，不用開著頁面。</div></details>
   </div>
 </section>
 
@@ -222,7 +222,7 @@ let base=rd('gold_base_v3',{});
 let cal=rd('gold_cal_v3',{});
 let acc=rd('gold_acc_v3',[]);
 const UA=navigator.userAgent, IN_LINE=/\bLine\//i.test(UA), IOS=/iPhone|iPad|iPod/i.test(UA);
-let mkt={xau:null,fx:null}, was=false, audio=null, cd=0, busy=false, errs=[], diag=[];
+let srv=null, mkt={xau:null,fx:null}, was=false, audio=null, cd=0, busy=false, errs=[], diag=[];
 
 /* ---------- 資料來源（同時取資料本身的時間） ---------- */
 const GOLD=[
@@ -246,6 +246,18 @@ async function pull(list,lo,hi){
     catch(e){diag.push(s.n+'：'+errMsg(e));throw e}}));
   return res.filter(r=>r.status==='fulfilled').map(r=>r.value);
 }
+async function pullServerState(){
+  try{const u=(cfg.sinopacUrl||SINOPAC_DEFAULT).trim();if(!u)return null;
+    const j=JSON.parse(await ft(new URL('state',u).toString()+'?_='+Date.now(),6000));return j&&!j.error?j:null}catch(e){return null}
+}
+/* 中繼站排程每分鐘盯盤，它記錄的基準比手機端準：牌價相符時優先採用 */
+function useServer(){
+  if(!srv)return;
+  if(Array.isArray(srv.acc)&&srv.acc.length)acc=srv.acc;
+  const b=srv.base,{s,b:bb}=pbNum();
+  if(b&&b.xau&&b.fx&&b.sell===s&&b.buy===bb&&!(base.method||'').startsWith('伺服器')){
+    base={ts:b.ts,xau:b.xau,fx:b.fx,sell:b.sell,buy:b.buy,qt:null,method:b.method==='調價當下'?'伺服器記錄（調價當下）':'伺服器記錄（近似）'};wr('gold_base_v3',base)}
+}
 async function pullSinopacText(){
   const u=(cfg.sinopacUrl||SINOPAC_DEFAULT).trim(); if(!u)return null;
   try{return{text:await ft(u+(u.includes('?')?'&':'?')+'_='+Date.now(),8000)}}
@@ -255,7 +267,7 @@ async function pullSinopacText(){
 async function refresh(){
   if(busy)return; busy=true; $('btnRefresh').textContent='更新中…'; errs=[]; diag=[];
   try{
-    const sp=pullSinopacText();
+    const sp=pullSinopacText(), ss=pullServerState();
     const [g,f]=await Promise.all([pull(GOLD,1000,30000),pull(FX,10,100)]);
     const now=Date.now();
     if(g.length){
@@ -274,6 +286,7 @@ async function refresh(){
     const s=await sp;
     if(s&&s.text!=null)applyPb(s.text,'auto');
     else if(s&&s.err){$('pasteMsg').className='err';$('pasteMsg').textContent=s.err}
+    srv=await ss; useServer();
   }finally{
     busy=false; $('btnRefresh').textContent='立即更新'; cd=cfg.poll; render();
   }
