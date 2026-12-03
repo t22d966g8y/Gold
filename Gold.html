@@ -21,14 +21,17 @@ h2{font-size:14px;margin-bottom:10px}
 .num{font-family:ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:24px;font-weight:800}
 .num.big{font-size:30px;color:var(--gold)}
 .sub{font-size:11.5px;color:var(--t2);margin-top:4px}
-input,select{background:var(--in);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:15px;width:100%;font-family:inherit}
+input,select{background:var(--in);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:16px;width:100%;font-family:inherit}
 input:focus{outline:2px solid var(--gold);outline-offset:1px}
 label{font-size:11.5px;color:var(--t2);display:block;margin-bottom:3px}
 button{background:var(--s);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer}
 button.p{background:var(--gold);color:#0f172a;border-color:var(--gold)}
 button.on{background:var(--gold);color:#0f172a}
 a.btn{display:inline-block;background:var(--s);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600;text-decoration:none}
-.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--bd);color:var(--t2)}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--bd);color:var(--t2);white-space:nowrap}
+.chip.wrap{white-space:normal;border-radius:10px;line-height:1.45}
+.stat{display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:6px;align-items:center;margin-top:8px}
+.stat .chip{justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .chip.ok{color:var(--dn);border-color:var(--dn)}
 .chip.stale{color:var(--warn);border-color:var(--warn)}
 .chip.none{color:var(--up);border-color:var(--up)}
@@ -41,6 +44,12 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
 .cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
 .sum{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0}
 .hint{font-size:11px;color:var(--t2);margin-top:6px}
+details.more{margin-top:6px}
+details.more summary{font-size:11.5px;font-weight:600;color:var(--t2);list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:'ⓘ 說明 ▸';}
+details.more[open] summary::before{content:'ⓘ 說明 ▾';}
+details.more .hint{margin-top:4px}
 </style>
 </head>
 <body>
@@ -48,11 +57,12 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
 
 <section class="card">
   <div class="row" style="justify-content:space-between">
-    <div>
-      <div style="font-size:16px;font-weight:700">台灣金價監測</div>
-      <div class="sub">國際金價 <span id="stG" class="chip none">無資料</span> 匯率 <span id="stF" class="chip none">無資料</span> <span id="cd" class="chip"></span></div>
-    </div>
-    <button class="p" id="btnRefresh">立即更新</button>
+    <div style="font-size:16px;font-weight:700">台灣金價監測</div>
+    <div class="row" style="gap:6px"><span id="cd" class="chip"></span><button class="p" id="btnRefresh">立即更新</button></div>
+  </div>
+  <div class="stat">
+    <span class="lbl">國際金價</span><span id="stG" class="chip none">無資料</span>
+    <span class="lbl">匯率</span><span id="stF" class="chip none">無資料</span>
   </div>
   <div id="msgG" class="warn"></div>
   <div id="msgErr" class="err"></div>
@@ -67,7 +77,8 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
     <button id="snd">測試鈴聲</button>
     <button id="btnNotif">開啟桌面通知</button>
   </div>
-  <div class="hint">到價後價格需回升超過目標 0.3% 才會解除，避免在目標附近來回跳動時一直響。</div>
+  <div id="notifTip" class="warn"></div>
+  <details class="more"><summary></summary><div class="hint">到價時會響鈴、分頁標題變成「🔔 已到價」，電腦瀏覽器另有桌面通知。到價後價格需回升超過目標 0.3% 才會解除，避免在目標附近來回跳動時一直響。手機上頁面必須停在前景才會檢查，螢幕關掉或切到別的 App 就不會提醒。</div></details>
 </section>
 
 <section class="card">
@@ -107,10 +118,10 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
   <h2>永豐黃金存摺</h2>
   <div class="row" style="margin-bottom:8px">
     <a class="btn" href="https://bank.sinopac.com/MMA8/bank/html/rate/bank_GoldRemittance.html" target="_blank" rel="noopener noreferrer">開啟官網牌價頁</a>
-    <span id="pbAge" class="chip none">尚未取得</span>
+    <span id="pbAge" class="chip wrap none">尚未取得</span>
   </div>
   <div class="row" style="margin-bottom:6px"><button type="button" class="p" id="btnPaste">從剪貼簿填入永豐牌價</button></div>
-  <div class="hint" style="margin:0 0 8px">平常會自動抓取。抓不到時：開永豐牌價頁 → 全選複製（Ctrl/⌘ + A，再 C）→ 回到這裡按上方按鈕。也可以貼上 DevTools 的 Response 內容。</div>
+  <details class="more" style="margin:0 0 8px"><summary></summary><div class="hint">平常會自動抓取。抓不到時：開永豐牌價頁 → 全選複製（Ctrl/⌘ + A，再 C）→ 回到這裡按上方按鈕。也可以貼上 DevTools 的 Response 內容。手動修改牌價後 10 分鐘內不會被自動抓取覆蓋。</div></details>
   <div id="pasteMsg" class="warn"></div>
   <details id="pasteBox" style="margin-bottom:8px"><summary class="lbl" style="cursor:pointer">剪貼簿讀不到時：手動貼上頁面文字</summary>
     <textarea id="pbPaste" rows="4" style="width:100%;margin-top:6px;background:var(--in);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px;font-size:13px" placeholder="在永豐牌價頁全選、複製，貼到這裡"></textarea>
@@ -119,7 +130,6 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
     <div><label>銀行賣出（你買入）NT$/克</label><input id="pbSell" type="number" inputmode="decimal"></div>
     <div><label>銀行買進（你回售）NT$/克</label><input id="pbBuy" type="number" inputmode="decimal"></div>
   </div>
-  <div class="hint">手動修改後 10 分鐘內不會被自動抓取覆蓋。</div>
   <div id="pbMsg" class="warn"></div>
   <div class="sub">價差 NT$ <span id="pbSpread">--</span>/克（<span id="pbSpreadPct">--</span>%）｜賣出價約合 NT$ <span id="pbMace">--</span>/台錢｜相對國際換算價 <span id="pbDev">--</span></div>
   <div class="row" style="margin-top:10px">
@@ -136,7 +146,7 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
 <section class="card">
   <h2>永豐下次牌價預估（收盤後即為隔日開盤預估）</h2>
   <div class="row" style="margin-bottom:8px">
-    <span id="baseAge" class="chip none">尚無基準</span>
+    <span id="baseAge" class="chip wrap none">尚無基準</span>
     <button id="btnBase" type="button">以此刻為基準</button>
   </div>
   <div class="grid">
@@ -148,26 +158,26 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
     <div class="box"><div class="lbl">永豐預估買進 / 克</div><div id="fPbB" class="num">--</div><div id="fPbBD" class="sub"></div></div>
   </div>
   <div id="baseNote" class="warn"></div>
-  <div class="hint">基準＝永豐最後一次調價時的國際金價與匯率。頁面開著、每分鐘自動更新時，偵測到永豐調價就會記錄當下的國際報價；調價時沒開頁面，會改用永豐美元牌價推算（需先在盤中成功記錄過一次）。收盤後、週末、假日牌價不變，基準就自然停在最後一次調價。</div>
+  <details class="more"><summary></summary><div class="hint">基準＝永豐最後一次調價時的國際金價與匯率，由永豐的美元牌價推算，不需要一直開著頁面。只要偶爾在平日 09:00–15:30 打開一下，工具就會自動校正；剛好碰上永豐調價時會直接記錄當下報價，更準。收盤後、週末、假日牌價不變，基準就自然停在最後一次調價。「以此刻為基準」只在想手動覆蓋時使用，平常不必按。</div></details>
 
   <div class="box" style="margin-top:10px">
     <div class="sum"><span class="lbl" style="font-weight:700;color:var(--t)">預估準確度（實測紀錄）</span><button id="btnAccClr" type="button" style="padding:2px 8px;font-size:11px">清除紀錄</button></div>
     <div class="sum"><span class="lbl">隔夜（距基準 ≥ 12 小時）</span><span id="accN">--</span></div>
     <div class="sum"><span class="lbl">盤中（下一次調價）</span><span id="accD">--</span></div>
     <div class="sum"><span class="lbl">最近一筆</span><span id="accL">--</span></div>
-    <div class="hint">每次即時偵測到永豐調價時，會用調價前的基準預估這次牌價，並記錄誤差。要累積隔夜紀錄，需在平日 09:00 開盤前後開著頁面。</div>
+    <details class="more"><summary></summary><div class="hint">每次即時偵測到永豐調價時，會用調價前的基準預估這次牌價，並記錄誤差。要累積隔夜紀錄，需在平日 09:00 開盤前後開著頁面；手機偶爾打開時不太會累積。</div></details>
   </div>
 </section>
 
 <section class="card">
   <h2>小金豆／金飾試算</h2>
   <div class="row" style="margin-bottom:8px" id="presets">
-    <button data-w="0.08" data-f="150" class="on">0.08 錢</button><button data-w="0.1" data-f="180">0.1 錢</button><button data-w="0.5" data-f="400">0.5 錢</button><button data-w="1" data-f="600">1 錢</button>
+    <button data-w="1" data-u="gram" data-f="250" class="on">1 公克</button><button data-w="0.1" data-f="180">0.1 錢</button><button data-w="0.5" data-f="400">0.5 錢</button><button data-w="1" data-f="600">1 錢</button>
   </div>
   <div class="grid3">
-    <div><label>重量</label><input id="w" type="number" step="0.01" value="0.08"></div>
-    <div><label>單位</label><select id="u"><option value="mace">台錢</option><option value="gram">公克</option></select></div>
-    <div><label>工錢 NT$</label><input id="fee" type="number" step="50" value="150"></div>
+    <div><label>重量</label><input id="w" type="number" step="0.01" value="1"></div>
+    <div><label>單位</label><select id="u"><option value="gram" selected>公克</option><option value="mace">台錢</option></select></div>
+    <div><label>工錢 NT$</label><input id="fee" type="number" step="50" value="250"></div>
   </div>
   <div class="hint">預設工錢是估計值，請改成店家實際報價。</div>
   <div class="box" style="margin-top:8px">
@@ -190,7 +200,7 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
     <div style="grid-column:1/-1"><label>永豐牌價資料網址（留空即使用內建中繼，每次更新自動抓取）</label><input id="cSinopac" type="text" placeholder="留空＝使用內建的 sinopac-gold 中繼網址"></div>
     <div><label>自動更新</label><select id="cPoll"><option value="0">手動</option><option value="30">30 秒</option><option value="60">1 分鐘</option><option value="300">5 分鐘</option></select></div>
   </div>
-  <div class="hint">這些都是你自己的估計，不是官方數值。請依常去店家與銀行實際報價調整，設定會存在此瀏覽器。自動更新設 5 分鐘或手動時，無法即時捕捉永豐調價，基準會改用推算方式。</div>
+  <details class="more"><summary></summary><div class="hint">這些都是你自己的估計，不是官方數值。請依常去店家與銀行實際報價調整，設定會存在此瀏覽器。</div></details>
 </details>
 
 <div class="hint" style="text-align:center">報價僅供參考，交易以銀行、銀樓實際成交價為準。匯率為中間價。</div>
@@ -211,6 +221,7 @@ let pb=rd('gold_pb_v3',{sell:'',buy:'',usd:null,qt:null,src:null,ts:null,seenTs:
 let base=rd('gold_base_v3',{});
 let cal=rd('gold_cal_v3',{});
 let acc=rd('gold_acc_v3',[]);
+const UA=navigator.userAgent, IN_LINE=/\bLine\//i.test(UA), IOS=/iPhone|iPad|iPod/i.test(UA);
 let mkt={xau:null,fx:null}, was=false, audio=null, cd=0, busy=false, errs=[], diag=[];
 
 /* ---------- 資料來源（同時取資料本身的時間） ---------- */
@@ -280,7 +291,7 @@ function setChip(el,m,limitMin){
   if(!m){el.className='chip none';el.textContent='無資料';return}
   const a=dAge(m), stale=a>limitMin;
   el.className='chip '+(stale?'stale':'ok');
-  el.textContent=`${m.src}・${m.dataTs?'資料 ':''}${ageTxt(a)}${stale?'（已過期）':''}`;
+  el.textContent=`${m.src}・${ageTxt(a)}${stale?'（已過期）':''}`;
 }
 function chime(){
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();
@@ -321,6 +332,18 @@ function onBankChange(timely){
     if(Math.abs(k-1)<.05&&Math.abs(kf-1)<.03){
       cal=cal.k?{k:cal.k*.7+k*.3,kf:cal.kf*.7+kf*.3,ts:Date.now(),n:(cal.n||1)+1}:{k,kf,ts:Date.now(),n:1};wr('gold_cal_v3',cal)}}
   setBase('調價當下記錄',mkt.xau.v,mkt.fx.v);
+}
+/* 平時校正：盤中只要打開頁面，就用「永豐美元牌價／現貨」做小幅校正（每 5 分鐘最多一次）。
+   單次會有永豐上次調價後的價差雜訊，多次平均後會收斂，所以不必剛好碰上調價。 */
+function softCal(){
+  if(!inWin()||!mkt.xau||!mkt.fx||dAge(mkt.xau)>LIVE_MIN)return;
+  if(cal.softTs&&Date.now()-cal.softTs<5*60000)return;
+  const u=usdMid(), ifx=impliedFx(); if(!u||!ifx)return;
+  const k=u/mkt.xau.v, kf=ifx/mkt.fx.v;
+  if(!(Math.abs(k-1)<.05&&Math.abs(kf-1)<.03))return;
+  const w=.15;
+  cal=cal.k?{...cal,k:cal.k*(1-w)+k*w,kf:cal.kf*(1-w)+kf*w,softTs:Date.now(),n:(cal.n||1)+1}:{k,kf,ts:Date.now(),softTs:Date.now(),n:1};
+  wr('gold_cal_v3',cal);
 }
 
 /* ---------- 計算與顯示 ---------- */
@@ -363,9 +386,9 @@ function render(){
     const src=pb.src==='auto'?'自動抓取':pb.src==='paste'?'貼上':'手動輸入';
     const chk=pb.src==='manual'?ageMin(pb.ts):ageMin(pb.fetchTs||pb.ts);
     const stale=pb.src==='manual'?inWin()&&chk>60:chk>Math.max(5,cfg.poll/60*3);
-    $('pbAge').className='chip '+(stale?'stale':'ok');
+    $('pbAge').className='chip wrap '+(stale?'stale':'ok');
     $('pbAge').textContent=`${src}${pb.qt?'（官網時間 '+pb.qt+'）':''}・此牌價首見於 ${tStr(pb.seenTs)}・${pb.src==='manual'?'輸入':'最後確認'} ${ageTxt(chk)}`;
-  }else{$('pbAge').className='chip none';$('pbAge').textContent='尚未取得'}
+  }else{$('pbAge').className='chip wrap none';$('pbAge').textContent='尚未取得'}
   $('pbSpread').textContent=pbOk?fmt(ps-pbu):'--';
   $('pbSpreadPct').textContent=pbOk?((ps-pbu)/ps*100).toFixed(2):'--';
   $('pbMace').textContent=pbOk?fmt(ps*MACE):'--';
@@ -382,17 +405,16 @@ function render(){
   $('chg').className='num big '+(chg==null?'':cls(Math.round(chg*1e4)));
   $('chg').textContent=chg==null?'--':pct(chg);
   if(base.xau){
-    $('baseAge').className='chip '+(bOk?'ok':'stale');
+    $('baseAge').className='chip wrap '+(bOk?'ok':'stale');
     $('baseAge').textContent=`基準：${base.method}・${tStr(base.ts)}${base.sell?'・對應牌價 '+fmt(base.sell)+'/'+fmt(base.buy):''}`;
     const bg=gramOf(base.xau,base.fx);
     $('chgSub').textContent=`基準：金價 ${base.xau.toFixed(1)}、匯率 ${base.fx.toFixed(3)}（換算 NT$ ${fmt(bg)}/克）→ 現在 ${fmt(gram)}`;
   }else{
-    $('baseAge').className='chip none';$('baseAge').textContent='尚無基準';$('chgSub').textContent='';
+    $('baseAge').className='chip wrap none';$('baseAge').textContent='尚無基準';$('chgSub').textContent='';
   }
   let note='';
   if(!pbOk)note='請先取得永豐牌價';
-  else if(!base.xau)note='尚無基準：請在平日盤中開著頁面（每分鐘自動更新），捕捉到一次永豐調價後就會建立；或在永豐剛調價時按「以此刻為基準」。';
-  else if(!bOk)note='基準對應的是舊牌價，與目前永豐牌價不同，永豐預估暫停。'+(pb.usd?'盤中捕捉到一次調價、完成校正後，之後就能自動推算。':'目前牌價沒有美元報價，無法推算。');
+  else if(!base.xau||!bOk)note=pb.usd?'尚未校正：請在平日 09:00–15:30 打開一次頁面（停留約 1 分鐘），之後任何時間打開都能預估。':'目前牌價沒有美元報價，無法推算基準；可在永豐剛調價時按「以此刻為基準」。';
   else if(ageMin(base.ts)>1200)note='距基準超過 20 小時（跨週末或假日），漲跌為累積變動。';
   $('baseNote').textContent=note;
 
@@ -432,7 +454,7 @@ function render(){
   if(hit&&!was){chime();notify(`目前 NT$ ${fmt(price)}/${unit}，目標 NT$ ${fmt(target)}/${unit}`)}
   was=hit;
   document.title=hit?'🔔 已到價｜台灣金價監測':'台灣金價監測 v3';
-  $('btnNotif').textContent=!('Notification'in window)?'此瀏覽器不支援通知':Notification.permission==='granted'?'桌面通知已開啟':Notification.permission==='denied'?'通知已被封鎖':'開啟桌面通知';
+  $('btnNotif').textContent=!('Notification'in window)?(IOS?'iPhone 不支援網頁通知':'此瀏覽器不支援通知'):Notification.permission==='granted'?'桌面通知已開啟':Notification.permission==='denied'?'通知已被封鎖':'開啟桌面通知';
 
   // 小金豆試算
   const raw=Math.max(0,parseFloat($('w').value)||0), fee=Math.max(0,parseFloat($('fee').value)||0);
@@ -493,7 +515,9 @@ function applyPb(text,src){
   const timely=!!(pb.fetchTs&&now-pb.fetchTs<=TIMELY_MIN*60000&&pb.src!=='manual');
   pb={sell:r.sell,buy:r.buy,usd:r.usd,qt:r.qt,src,ts:now,fetchTs:now,seenTs:changed||!pb.seenTs?now:pb.seenTs};
   wr('gold_pb_v3',pb);
-  if(changed)onBankChange(timely); else deriveBase();
+  if(changed)onBankChange(timely);
+  if(!(changed&&timely))softCal();
+  deriveBase();
   if(document.activeElement!==$('pbSell'))$('pbSell').value=r.sell;
   if(document.activeElement!==$('pbBuy'))$('pbBuy').value=r.buy;
   el.className='warn';
@@ -535,10 +559,14 @@ $('btnNotif').addEventListener('click',async()=>{try{if('Notification'in window&
 
 document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#presets button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  $('w').value=b.dataset.w;$('u').value='mace';$('fee').value=b.dataset.f;render()}));
+  $('w').value=b.dataset.w;$('u').value=b.dataset.u||'mace';$('fee').value=b.dataset.f;render()}));
 ['w','u','fee'].forEach(id=>$(id).addEventListener('input',render));
 
 $('btnRefresh').addEventListener('click',refresh);
+if(IN_LINE){const u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');
+  const t=$('notifTip');t.textContent='你正在 LINE 內建瀏覽器開啟：設定與基準存在 LINE 裡，換到 Safari 會重新開始，響鈴也可能被擋。建議 ';
+  const l=document.createElement('a');l.href=u.toString();l.textContent='改用 Safari 開啟';l.style.color='var(--gold)';t.appendChild(l);}
+else if(IOS){$('notifTip').textContent='iPhone 的網頁無法在背景發通知，到價時頁面需停在前景才會響。'}
 $('snd').addEventListener('click',chime);
 
 /* 每秒只更新倒數；每 15 秒重算一次（更新「幾分鐘前」等文字） */
