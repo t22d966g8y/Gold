@@ -42,7 +42,9 @@ a.btn{display:inline-block;background:var(--s);color:var(--t);border:1px solid v
 #alert.hit{border-color:var(--dn);background:rgba(16,185,129,.12)}
 details summary{cursor:pointer;font-size:14px;font-weight:700}
 .cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
-.sum{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12.5px;padding:3px 0}
+.sum>.lbl{white-space:nowrap;flex-shrink:0}
+.sum>:last-child:not(.lbl){text-align:right}
 .hint{font-size:11px;color:var(--t2);margin-top:6px}
 details.more{margin-top:6px}
 details.more summary{font-size:11.5px;font-weight:600;color:var(--t2);list-style:none}
@@ -159,10 +161,10 @@ details.more .hint{margin-top:4px}
 
   <div class="box" style="margin-top:10px">
     <div class="sum"><span class="lbl" style="font-weight:700;color:var(--t)">預估準確度（實測紀錄）</span><button id="btnAccClr" type="button" style="padding:2px 8px;font-size:11px">清除紀錄</button></div>
-    <div class="sum"><span class="lbl">隔夜（距基準 ≥ 12 小時）</span><span id="accN">--</span></div>
-    <div class="sum"><span class="lbl">盤中（下一次調價）</span><span id="accD">--</span></div>
+    <div class="sum"><span class="lbl">隔夜</span><span id="accN">--</span></div>
+    <div class="sum"><span class="lbl">盤中</span><span id="accD">--</span></div>
     <div class="sum"><span class="lbl">最近一筆</span><span id="accL">--</span></div>
-    <details class="more"><summary></summary><div class="hint">每次偵測到永豐調價時，會用調價前的基準預估這次牌價，並記錄誤差。中繼站排程啟用後，紀錄由中繼站每分鐘自動累積，不用開著頁面。</div></details>
+    <details class="more"><summary></summary><div class="hint">「隔夜」是距基準 12 小時以上的預估（例如前一天收盤預估隔天開盤），「盤中」是預估同一天的下一次調價。每次偵測到永豐調價時，會用調價前的基準預估這次牌價，並記錄誤差。中繼站排程啟用後，紀錄由中繼站每分鐘自動累積，不用開著頁面。</div></details>
   </div>
 </section>
 
@@ -283,7 +285,7 @@ async function refresh(){
     if(s&&s.text!=null)applyPb(s.text,'auto');
     else if(s&&s.err){$('pasteMsg').className='err';$('pasteMsg').textContent=s.err}
     srv=await ss;
-    if(srv&&srv.fx&&srv.fx.src==='台銀即期'&&srv.fx.v>20&&srv.fx.v<50)mkt.fx={v:srv.fx.v,src:'台銀即期',ts:now,dataTs:srv.fx.ts,warn:''};
+    if(srv&&srv.fx&&srv.fx.src&&srv.fx.src!=='open.er-api'&&srv.fx.v>20&&srv.fx.v<50)mkt.fx={v:srv.fx.v,src:srv.fx.src+' 即時',live:true,ts:now,dataTs:srv.fx.ts,warn:''};
     useServer();
   }finally{
     busy=false; $('btnRefresh').textContent='立即更新'; cd=cfg.poll; render();
@@ -315,8 +317,8 @@ document.addEventListener('pointerdown',()=>{try{audio=audio||new (window.AudioC
 
 function tpe(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',hourCycle:'h23',hour:'2-digit',minute:'2-digit',weekday:'short'}).formatToParts(new Date()).reduce((o,x)=>(o[x.type]=x.value,o),{});return{min:(+p.hour)*60+ +p.minute,wd:p.weekday}}
 function inWin(){const t=tpe();return t.wd!=='Sat'&&t.wd!=='Sun'&&t.min>=540&&t.min<=930}
-/* 台銀匯率只在牌告變動時更新時間，收盤後、週末不算過期 */
-const fxLimit=()=>mkt.fx&&mkt.fx.src==='台銀即期'?(inWin()?cfg.fxStaleH*60:Infinity):cfg.fxStaleH*60;
+/* 即時匯率由中繼站盤中提供；收盤後、週末中繼站不更新，不算過期 */
+const fxLimit=()=>mkt.fx&&mkt.fx.live?(inWin()?60:Infinity):cfg.fxStaleH*60;
 const fresh2=()=>mkt.xau&&mkt.fx&&dAge(mkt.xau)<=cfg.staleMin&&dAge(mkt.fx)<=fxLimit();
 const gramOf=(xau,fx)=>xau/OZ*(fx+cfg.fxSpread);
 const pbNum=()=>({s:parseFloat(pb.sell),b:parseFloat(pb.buy)});
@@ -376,7 +378,7 @@ function render(){
   $('xauV').textContent=xau!=null?xau.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'--';
   $('fxV').textContent=fxRaw!=null?fxRaw.toFixed(3):'--';
   $('xauSub').textContent=mkt.xau?`${mkt.xau.src}${mkt.xau.dataTs?'・資料時間 '+tStr(mkt.xau.dataTs):''}`:'無資料';
-  $('fxSub').textContent=mkt.fx?`${mkt.fx.src}${mkt.fx.dataTs?(mkt.fx.src==='台銀即期'?'・牌告 ':'・資料時間 ')+tStr(mkt.fx.dataTs):''}${mkt.fx.src==='台銀即期'?'':'（每日更新，盤中變動看不到）'}${cfg.fxSpread?'；計算用 '+fx.toFixed(3)+'（含加價）':''}`:'無資料';
+  $('fxSub').textContent=mkt.fx?`${mkt.fx.src}${mkt.fx.dataTs?'・資料時間 '+tStr(mkt.fx.dataTs):''}${mkt.fx.live?'（經中繼站）':'（每日更新，盤中變動看不到）'}${cfg.fxSpread?'；計算用 '+fx.toFixed(3)+'（含加價）':''}`:'無資料';
   const ifx=impliedFx();
   if(ifx&&fxRaw){
     let t=`永豐牌價隱含匯率 ${ifx.toFixed(3)}（與 API 差 ${pct(ifx/fxRaw-1)}）`;
@@ -442,11 +444,11 @@ function render(){
 
   // 準確度
   const stat=a=>{if(!a.length)return'尚無紀錄';const m=a.reduce((x,y)=>x+Math.abs(y.err),0)/a.length,mx=Math.max(...a.map(y=>Math.abs(y.err)));
-    const mNT=a.reduce((x,y)=>x+Math.abs(y.act-y.pred),0)/a.length;return`${a.length} 筆・平均誤差 ${(m*100).toFixed(2)}%（約 ${mNT.toFixed(1)} 元/克）・最大 ${(mx*100).toFixed(2)}%`};
+    const mNT=a.reduce((x,y)=>x+Math.abs(y.act-y.pred),0)/a.length;return`${a.length} 筆｜平均 ${(m*100).toFixed(2)}%（${mNT.toFixed(1)} 元/克）｜最大 ${(mx*100).toFixed(2)}%`};
   $('accN').textContent=stat(acc.filter(x=>x.gapH>=12));
   $('accD').textContent=stat(acc.filter(x=>x.gapH<12));
   const L=acc[acc.length-1];
-  $('accL').textContent=L?`${tStr(L.ts)} 預估 ${fmt(L.pred)}，實際 ${fmt(L.act)}（${pct(L.err)}）`:'--';
+  $('accL').textContent=L?`${tStr(L.ts)}｜預估 ${fmt(L.pred)} → 實際 ${fmt(L.act)}（${pct(L.err)}）`:'--';
 
   // 到價提醒：只用未過期資料；到價後需回升超過 0.3% 才解除
   const target=parseFloat(cfg.target), isPb=cfg.ttype!=='shop';
