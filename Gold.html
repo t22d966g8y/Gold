@@ -69,16 +69,13 @@ details.more .hint{margin-top:4px}
 </section>
 
 <section class="card" id="alert">
-  <div id="alertT" style="font-weight:700">尚未設定到價提醒</div>
-  <div id="alertD" class="sub">選擇監控標的並輸入目標價。頁面需保持開啟才會檢查。</div>
+  <div id="alertT" style="font-weight:700">目標買價：尚未設定</div>
+  <div id="alertD" class="sub">選擇比對的價格並輸入目標價，打開頁面就會顯示距離目標還差多少。</div>
   <div class="row" style="margin-top:8px">
     <select id="ttype" style="width:auto"><option value="shop">銀樓賣出 / 台錢</option><option value="pbf">永豐預估賣出 / 公克</option><option value="pb">永豐目前賣出 / 公克</option></select>
     <input id="target" type="number" inputmode="decimal" placeholder="目標買價" style="width:140px">
-    <button id="snd">測試鈴聲</button>
-    <button id="btnNotif">開啟桌面通知</button>
   </div>
-  <div id="notifTip" class="warn"></div>
-  <details class="more"><summary></summary><div class="hint">到價時會響鈴、分頁標題變成「🔔 已到價」，電腦瀏覽器另有桌面通知。到價後價格需回升超過目標 0.3% 才會解除，避免在目標附近來回跳動時一直響。手機上頁面必須停在前景才會檢查，螢幕關掉或切到別的 App 就不會提醒。</div></details>
+  <details class="more"><summary></summary><div class="hint">手機到價推播請在 Telegram 對機器人傳 /target 價格（永豐賣出價，每克），由中繼站每分鐘檢查，頁面不用開著。這裡的目標只在打開頁面時比對；電腦上開著頁面時，到價會響鈴、分頁標題變成「🔔 已到價」。</div></details>
 </section>
 
 <section class="card">
@@ -90,7 +87,7 @@ details.more .hint{margin-top:4px}
       <div id="xauSub" class="sub">無資料</div>
     </div>
     <div class="box">
-      <div class="lbl">美元兌台幣 USD/TWD（中間價，API 為每日更新）</div>
+      <div class="lbl">美元兌台幣 USD/TWD（即期中間價）</div>
       <div><span class="lbl">NT$</span> <span id="fxV" class="num big">--</span></div>
       <div id="fxSub" class="sub">無資料</div>
       <div id="fxChk" class="sub"></div>
@@ -221,7 +218,6 @@ let pb=rd('gold_pb_v3',{sell:'',buy:'',usd:null,qt:null,src:null,ts:null,seenTs:
 let base=rd('gold_base_v3',{});
 let cal=rd('gold_cal_v3',{});
 let acc=rd('gold_acc_v3',[]);
-const UA=navigator.userAgent, IN_LINE=/\bLine\//i.test(UA), IOS=/iPhone|iPad|iPod/i.test(UA);
 let srv=null, mkt={xau:null,fx:null}, was=false, audio=null, cd=0, busy=false, errs=[], diag=[];
 
 /* ---------- 資料來源（同時取資料本身的時間） ---------- */
@@ -286,7 +282,9 @@ async function refresh(){
     const s=await sp;
     if(s&&s.text!=null)applyPb(s.text,'auto');
     else if(s&&s.err){$('pasteMsg').className='err';$('pasteMsg').textContent=s.err}
-    srv=await ss; useServer();
+    srv=await ss;
+    if(srv&&srv.fx&&srv.fx.src==='台銀即期'&&srv.fx.v>20&&srv.fx.v<50)mkt.fx={v:srv.fx.v,src:'台銀即期',ts:now,dataTs:srv.fx.ts,warn:''};
+    useServer();
   }finally{
     busy=false; $('btnRefresh').textContent='立即更新'; cd=cfg.poll; render();
   }
@@ -317,7 +315,9 @@ document.addEventListener('pointerdown',()=>{try{audio=audio||new (window.AudioC
 
 function tpe(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',hourCycle:'h23',hour:'2-digit',minute:'2-digit',weekday:'short'}).formatToParts(new Date()).reduce((o,x)=>(o[x.type]=x.value,o),{});return{min:(+p.hour)*60+ +p.minute,wd:p.weekday}}
 function inWin(){const t=tpe();return t.wd!=='Sat'&&t.wd!=='Sun'&&t.min>=540&&t.min<=930}
-const fresh2=()=>mkt.xau&&mkt.fx&&dAge(mkt.xau)<=cfg.staleMin&&dAge(mkt.fx)<=cfg.fxStaleH*60;
+/* 台銀匯率只在牌告變動時更新時間，收盤後、週末不算過期 */
+const fxLimit=()=>mkt.fx&&mkt.fx.src==='台銀即期'?(inWin()?cfg.fxStaleH*60:Infinity):cfg.fxStaleH*60;
+const fresh2=()=>mkt.xau&&mkt.fx&&dAge(mkt.xau)<=cfg.staleMin&&dAge(mkt.fx)<=fxLimit();
 const gramOf=(xau,fx)=>xau/OZ*(fx+cfg.fxSpread);
 const pbNum=()=>({s:parseFloat(pb.sell),b:parseFloat(pb.buy)});
 const usdMid=()=>pb.usd&&pb.usd[0]>0&&pb.usd[1]>0?(pb.usd[0]+pb.usd[1])/2:null;
@@ -362,7 +362,7 @@ function softCal(){
 /* ---------- 計算與顯示 ---------- */
 function render(){
   setChip($('stG'),mkt.xau,cfg.staleMin);
-  setChip($('stF'),mkt.fx,cfg.fxStaleH*60);
+  setChip($('stF'),mkt.fx,fxLimit());
   $('cd').textContent=cfg.poll>0?`${Math.max(0,cd)}s 後更新`:'手動更新';
   $('msgG').textContent=[mkt.xau&&mkt.xau.warn,mkt.fx&&mkt.fx.warn].filter(Boolean).join('；');
   $('msgErr').textContent=errs.join('；');
@@ -376,7 +376,7 @@ function render(){
   $('xauV').textContent=xau!=null?xau.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'--';
   $('fxV').textContent=fxRaw!=null?fxRaw.toFixed(3):'--';
   $('xauSub').textContent=mkt.xau?`${mkt.xau.src}${mkt.xau.dataTs?'・資料時間 '+tStr(mkt.xau.dataTs):''}`:'無資料';
-  $('fxSub').textContent=mkt.fx?`${mkt.fx.src}${mkt.fx.dataTs?'・資料時間 '+tStr(mkt.fx.dataTs):''}${cfg.fxSpread?'；計算用 '+fx.toFixed(3)+'（含加價）':''}`:'無資料';
+  $('fxSub').textContent=mkt.fx?`${mkt.fx.src}${mkt.fx.dataTs?(mkt.fx.src==='台銀即期'?'・牌告 ':'・資料時間 ')+tStr(mkt.fx.dataTs):''}${mkt.fx.src==='台銀即期'?'':'（每日更新，盤中變動看不到）'}${cfg.fxSpread?'；計算用 '+fx.toFixed(3)+'（含加價）':''}`:'無資料';
   const ifx=impliedFx();
   if(ifx&&fxRaw){
     let t=`永豐牌價隱含匯率 ${ifx.toFixed(3)}（與 API 差 ${pct(ifx/fxRaw-1)}）`;
@@ -454,20 +454,19 @@ function render(){
   const price=cfg.ttype==='pb'?(pbOk?ps:null):cfg.ttype==='pbf'?(fr?fPbS:null):(ok&&fr?shop:null);
   const unit=isPb?'克':'錢', box=$('alert');
   let hit=false;
-  if(!(target>0)){ $('alertT').textContent='尚未設定到價提醒'; $('alertD').textContent='選擇監控標的並輸入目標價。頁面需保持開啟才會檢查。' }
-  else if(price==null){ $('alertT').textContent='暫停檢查';
+  if(!(target>0)){ $('alertT').textContent='目標買價：尚未設定'; $('alertD').textContent='選擇比對的價格並輸入目標價，打開頁面就會顯示距離目標還差多少。' }
+  else if(price==null){ $('alertT').textContent='目標買價：暫時無法比對';
     $('alertD').textContent=cfg.ttype==='pb'?'尚未取得永豐牌價':cfg.ttype==='pbf'?'需要永豐牌價、對應的基準與未過期的國際報價':'國際金價或匯率無資料或已過期，不做判斷' }
   else{
     hit=was?price<=target*(1+HYST):price<=target;
-    if(hit){$('alertT').textContent=price<=target?'已到價：低於或等於目標買價':'已到價（回升中，超過目標 0.3% 才解除）';
+    if(hit){$('alertT').textContent=price<=target?'✅ 已到價：低於或等於目標買價':'✅ 已到價（回升中，超過目標 0.3% 才解除）';
       $('alertD').textContent=`目前 NT$ ${fmt(price)}/${unit}，目標 NT$ ${fmt(target)}/${unit}`}
-    else{$('alertT').textContent='監控中';$('alertD').textContent=`目前 NT$ ${fmt(price)}/${unit}，高於目標 NT$ ${fmt(price-target)}`}
+    else{$('alertT').textContent=`目標買價：還差 NT$ ${fmt(price-target)}（${((price/target-1)*100).toFixed(1)}%）`;$('alertD').textContent=`目前 NT$ ${fmt(price)}/${unit}，目標 NT$ ${fmt(target)}/${unit}`}
   }
   box.classList.toggle('hit',hit);
   if(hit&&!was){chime();notify(`目前 NT$ ${fmt(price)}/${unit}，目標 NT$ ${fmt(target)}/${unit}`)}
   was=hit;
   document.title=hit?'🔔 已到價｜台灣金價監測':'台灣金價監測 v3';
-  $('btnNotif').textContent=!('Notification'in window)?(IOS?'iPhone 不支援網頁通知':'此瀏覽器不支援通知'):Notification.permission==='granted'?'桌面通知已開啟':Notification.permission==='denied'?'通知已被封鎖':'開啟桌面通知';
 
   // 小金豆試算
   const raw=Math.max(0,parseFloat($('w').value)||0), fee=Math.max(0,parseFloat($('fee').value)||0);
@@ -568,7 +567,7 @@ $('btnBase').addEventListener('click',()=>{
   if(!(s>0&&b>0)){$('baseNote').textContent='請先取得永豐牌價';return}
   setBase('手動指定',mkt.xau.v,mkt.fx.v);render()});
 $('btnAccClr').addEventListener('click',()=>{acc=[];wr('gold_acc_v3',acc);render()});
-$('btnNotif').addEventListener('click',async()=>{try{if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}render()});
+
 
 document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#presets button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
@@ -576,11 +575,8 @@ document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('clic
 ['w','u','fee'].forEach(id=>$(id).addEventListener('input',render));
 
 $('btnRefresh').addEventListener('click',refresh);
-if(IN_LINE){const u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');
-  const t=$('notifTip');t.textContent='你正在 LINE 內建瀏覽器開啟：設定與基準存在 LINE 裡，換到 Safari 會重新開始，響鈴也可能被擋。建議 ';
-  const l=document.createElement('a');l.href=u.toString();l.textContent='改用 Safari 開啟';l.style.color='var(--gold)';t.appendChild(l);}
-else if(IOS){$('notifTip').textContent='iPhone 的網頁無法在背景發通知，到價時頁面需停在前景才會響。'}
-$('snd').addEventListener('click',chime);
+
+
 
 /* 每秒只更新倒數；每 15 秒重算一次（更新「幾分鐘前」等文字） */
 let tick=0;
