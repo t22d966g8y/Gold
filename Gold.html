@@ -99,7 +99,7 @@ details.more .hint{margin-top:4px}
     <div class="sum"><span class="lbl">觸及目標機率</span><span id="tTouch">--</span></div>
   </div>
   <div id="tNote" class="warn"></div>
-  <details class="more"><summary></summary><div class="hint">資料：中繼站每天抓 Yahoo 一年的黃金期貨（GC=F）與美元兌台幣日線，換算成台幣每克。<br>・價格位置：目前國際換算價在近 90 天最低到最高之間的位置，0% 是最低、100% 是最高。<br>・趨勢：20 日均線比 60 日均線高 0.5% 以上算偏多、低 0.5% 以上算偏空，其餘算盤整。這是描述過去，不代表接下來會延續。<br>・一天常見波動：依近 20 個交易日的波動估算，大約 3 天裡有 2 天的漲跌會落在這個範圍內。<br>・觸及目標機率：假設價格不偏漲也不偏跌、只依近期波動隨機變動，估算期間內至少碰到一次目標價的機率。用來判斷目標設得是否實際，不是預測。目標優先採用 Telegram 的 /target，沒有時才用這頁上方的永豐目標。<br>以上只是統計參考，不是投資建議。</div></details>
+  <details class="more"><summary></summary><div class="hint">資料：中繼站每天抓 Yahoo 一年的黃金期貨（GC=F）與美元兌台幣日線，換算成台幣每克。<br>・價格位置：目前國際換算價在近 90 天最低到最高之間的位置，0% 是最低、100% 是最高。<br>・趨勢：20 日均線比 60 日均線高 0.5% 以上算偏多、低 0.5% 以上算偏空，其餘算盤整。這是描述過去，不代表接下來會延續。<br>・一天常見波動：依近 20 個交易日的波動估算，大約 3 天裡有 2 天的漲跌會落在這個範圍內；另列 60 日的波動供比較，兩者差很多代表最近市場特別激烈或特別平靜。<br>・觸及目標機率：假設價格不偏漲也不偏跌、只依近期波動隨機變動，估算期間內至少碰到一次目標價的機率，分別用 20 日與 60 日波動算出區間。實際金價常有連續急漲急跌，這個模型會低估那種情況，只能粗估目標設得是否實際，不是預測。目標優先採用 Telegram 的 /target，沒有時才用這頁上方的永豐目標。<br>以上只是統計參考，不是投資建議。</div></details>
 </section>
 
 <section class="card" data-tab="trend">
@@ -123,7 +123,7 @@ details.more .hint{margin-top:4px}
   <h2>換算牌價（1 台錢 = 3.75 公克）</h2>
   <div class="grid">
     <div class="box">
-      <div class="lbl">銀樓預估賣出（你買入）· 溢價 <span id="premT"></span>%（估計值）</div>
+      <div class="lbl">銀樓預估賣出（你買入）· 溢價 <span id="premT"></span>%<span id="premSrc"></span></div>
       <div><span class="lbl">NT$</span> <span id="shop" class="num big">--</span> <span class="lbl">/ 台錢</span></div>
     </div>
     <div class="box">
@@ -133,6 +133,7 @@ details.more .hint{margin-top:4px}
     </div>
   </div>
   <div class="sub">估計回收（<span id="scrapP"></span>% / <span id="barP"></span>%）：飾金 NT$ <span id="scrap">--</span> ｜ 條塊 NT$ <span id="bar">--</span> / 台錢。實際依店家報價為準。</div>
+  <div id="shopQ" class="sub"></div>
 </section>
 
 <section class="card" data-tab="bank">
@@ -212,7 +213,8 @@ details.more .hint{margin-top:4px}
 <details class="card" id="cfgBox" data-tab="tools" open>
   <summary>參數設定（所有假設值集中在這裡）</summary>
   <div class="cfg">
-    <div><label>銀樓溢價 %</label><input id="cPrem" type="number" step="0.1"></div>
+    <div><label>銀樓參數來源</label><select id="cAuto"><option value="1">自動（金價網站校準）</option><option value="0">手動（下方數值）</option></select></div>
+    <div><label>銀樓溢價 %（手動）</label><input id="cPrem" type="number" step="0.1"></div>
     <div><label>飾金回收比例 %</label><input id="cScrap" type="number" step="0.5"></div>
     <div><label>條塊回收比例 %</label><input id="cBar" type="number" step="0.1"></div>
     <div><label>匯率加價（中間價→銀行賣出）元</label><input id="cFx" type="number" step="0.01"></div>
@@ -234,7 +236,7 @@ details.more .hint{margin-top:4px}
 const OZ=31.1034768, MACE=3.75;
 const $=id=>document.getElementById(id);
 const SINOPAC_DEFAULT='https://sinopac-gold.t22d966g8y.workers.dev/';
-const DEF={sinopacUrl:'',premium:3.5,scrap:95,bar:99.5,fxSpread:0,staleMin:15,fxStaleH:30,poll:60,ttype:'shop',target:''};
+const DEF={sinopacUrl:'',autoShop:'1',premium:3.5,scrap:95,bar:99.5,fxSpread:0,staleMin:15,fxStaleH:30,poll:60,ttype:'shop',target:''};
 const TIMELY_MIN=3;      // 上次抓永豐距今在此分鐘內，才算「即時捕捉到調價」
 const LIVE_MIN=5;        // 捕捉調價時，國際金價資料需在此分鐘內
 const HYST=0.003;        // 到價解除緩衝 0.3%
@@ -387,19 +389,17 @@ function softCal(){
 }
 
 /* ---------- 走勢統計（與中繼站相同算法） ---------- */
-function trendStats(g,nowG){
-  if(!g||g.length<61||!nowG)return null;
-  const h=g.map(x=>x[1]), s=h.concat([nowG]);
-  const w=s.slice(-90), hi=Math.max(...w), lo=Math.min(...w);
-  const ma=n=>s.slice(-n).reduce((a,b)=>a+b,0)/n, ma20=ma(20), ma60=ma(60);
-  const r=[];for(let i=h.length-20;i<h.length;i++)r.push(Math.log(h[i]/h[i-1]));
-  const m=r.reduce((a,b)=>a+b,0)/r.length, sd=Math.sqrt(r.reduce((a,b)=>a+(b-m)**2,0)/(r.length-1));
-  return{pos:hi>lo?(nowG-lo)/(hi-lo):.5,fromHi:nowG/hi-1,fromLo:nowG/lo-1,hi,lo,ma20,ma60,vsMa20:nowG/ma20-1,
-    trend:ma20>ma60*1.005?'中期偏多':ma20<ma60*.995?'中期偏空':'盤整',sd};
+/* 歷史摘要由中繼站算好（/state 的 hist.sum），這裡只套上當下價格，算法與中繼站 trendFrom 相同 */
+function trendFrom(S,nowG){
+  if(!S||!nowG)return null;
+  const hi=Math.max(S.hi89,nowG),lo=Math.min(S.lo89,nowG),ma20=(S.s19+nowG)/20,ma60=(S.s59+nowG)/60;
+  return{pos:hi>lo?(nowG-lo)/(hi-lo):.5,fromHi:nowG/hi-1,fromLo:nowG/lo-1,ma20,ma60,vsMa20:nowG/ma20-1,
+    trend:ma20>ma60*1.005?'中期偏多':ma20<ma60*.995?'中期偏空':'盤整',sd:S.sd20,sd20:S.sd20,sd60:S.sd60};
 }
 function Phi(x){const z=Math.abs(x)/Math.SQRT2,t=1/(1+.3275911*z);
   const e=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-z*z);return x>=0?(1+e)/2:(1-e)/2}
 const touchProb=(P,T,sd,n)=>T>=P?1:Math.min(1,2*Phi(Math.log(T/P)/(sd*Math.sqrt(n))));
+function touchRange(P,T,tr,n){const a=Math.round(touchProb(P,T,tr.sd20,n)*100),b=Math.round(touchProb(P,T,tr.sd60,n)*100);return a===b?a+'%':Math.min(a,b)+'–'+Math.max(a,b)+'%'}
 
 /* ---------- 計算與顯示 ---------- */
 function render(){
@@ -407,13 +407,20 @@ function render(){
   setChip($('stF'),mkt.fx,fxLimit());
   $('cd').textContent=cfg.poll>0?`${Math.max(0,cd)}s 後更新`:'手動更新';
   $('msgG').textContent=[mkt.xau&&mkt.xau.warn,mkt.fx&&mkt.fx.warn].filter(Boolean).join('；');
-  $('msgErr').textContent=errs.join('；');
+  {const H=srv&&srv.health||{},N={bank:'永豐牌價',xau:'國際金價',fx:'即時匯率',hist:'歷史資料'};
+   const bad=Object.keys(H).filter(k=>H[k]&&H[k].alerted).map(k=>`${N[k]||k}（${tStr(H[k].since)} 起）`);
+   $('msgErr').textContent=errs.concat(bad.length?['⚠️ 中繼站資料中斷：'+bad.join('、')]:[]).join('；');}
 
   const xau=mkt.xau?mkt.xau.v:null, fxRaw=mkt.fx?mkt.fx.v:null;
   const ok=xau!=null&&fxRaw!=null;
   const fx=ok?fxRaw+cfg.fxSpread:null;
   const gram=ok?gramOf(xau,fxRaw):null, mace=ok?gram*MACE:null;
-  const shop=ok?mace*(1+cfg.premium/100):null;
+  // 銀樓參數：優先用金價網站最近一次牌價回推（中繼站記錄了抓取當下的國際換算價）
+  const SH=cfg.autoShop!=='0'&&srv&&srv.shop&&srv.shop.ok&&srv.shop.gram>0?srv.shop:null;
+  const P_PREM=SH?(SH.sell/(SH.gram*MACE)-1)*100:cfg.premium;
+  const P_SCRAP=SH&&SH.scrap?SH.scrap/(SH.gram*MACE)*100:cfg.scrap;
+  const P_BAR=SH&&SH.bar?SH.bar/(SH.gram*MACE)*100:cfg.bar;
+  const shop=ok?mace*(1+P_PREM/100):null;
 
   $('xauV').textContent=xau!=null?xau.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'--';
   $('fxV').textContent=fxRaw!=null?fxRaw.toFixed(3):'--';
@@ -426,9 +433,13 @@ function render(){
     $('fxChk').textContent=t;
   }else $('fxChk').textContent='';
 
-  $('premT').textContent=cfg.premium; $('scrapP').textContent=cfg.scrap; $('barP').textContent=cfg.bar;
+  $('premT').textContent=(+P_PREM).toFixed(1); $('scrapP').textContent=(+P_SCRAP).toFixed(1); $('barP').textContent=(+P_BAR).toFixed(1);
+  const md=d=>{const x=d.split('-');return +x[1]+'/'+ +x[2]};const shD=SH?md(SH.date):null;
+  $('premSrc').textContent=SH?`（依金價網站 ${shD} 校準）`:'（手動估計）';
+  const sq=srv&&srv.shop;
+  $('shopQ').textContent=sq?`金價網站 ${md(sq.date)} 牌價（每錢）：賣出 ${fmt(sq.sell)}｜買進 ${fmt(sq.buy)}${sq.bar?'｜條塊回收 '+fmt(sq.bar):''}${sq.scrap?'｜飾金回收 '+fmt(sq.scrap):''}${SH?'':'（目前未採用）'}`:'';
   $('shop').textContent=fmt(shop); $('gram').textContent=fmt(gram); $('mace').textContent=fmt(mace);
-  $('scrap').textContent=fmt(ok?mace*cfg.scrap/100:null); $('bar').textContent=fmt(ok?mace*cfg.bar/100:null);
+  $('scrap').textContent=fmt(ok?mace*P_SCRAP/100:null); $('bar').textContent=fmt(ok?mace*P_BAR/100:null);
 
   // 永豐存摺
   const{s:ps,b:pbu}=pbNum();
@@ -473,7 +484,7 @@ function render(){
   else if(ageMin(base.ts)>1200)note='距基準超過 20 小時（跨週末或假日），漲跌為累積變動。';
   $('baseNote').textContent=note;
 
-  const baseShop=base.xau?gramOf(base.xau,base.fx)*MACE*(1+cfg.premium/100):null;
+  const baseShop=base.xau?gramOf(base.xau,base.fx)*MACE*(1+P_PREM/100):null;
   $('fShop').textContent=shop!=null?'NT$ '+fmt(shop):'--';
   $('fShopD').textContent=shop!=null&&baseShop?`相對基準 ${sgnN(shop-baseShop)} 元/錢`:'';
   const fPbS=pbOk&&bOk&&r?base.sell*r:null, fPbB=pbOk&&bOk&&r?base.buy*r:null;
@@ -484,7 +495,7 @@ function render(){
 
   // 走勢參考
   {
-    const tr=trendStats(srv&&srv.hist&&srv.hist.g,ok?xau/OZ*fxRaw:null);
+    const tr=trendFrom(srv&&srv.hist&&srv.hist.sum,ok?xau/OZ*fxRaw:null);
     const P=fPbS!=null?fPbS:(pbOk?ps:null);
     if(!tr){
       ['tPos','tTrend'].forEach(i=>$(i).textContent='--');['tPosD','tTrendD'].forEach(i=>$(i).textContent='');
@@ -498,18 +509,18 @@ function render(){
       $('tTrend').textContent=tr.trend;
       $('tTrend').className='num '+(tr.trend==='中期偏多'?'tu':tr.trend==='中期偏空'?'td':'');
       $('tTrendD').textContent=`20 日均線 ${tr.ma20>=tr.ma60?'高於':'低於'} 60 日 ${pct(tr.ma20/tr.ma60-1,1)}｜現價相對 20 日均線 ${pct(tr.vsMa20,1)}`;
-      $('tRange').textContent=P?`±${(tr.sd*100).toFixed(1)}%（永豐賣出約 ${fmt(P*Math.exp(-tr.sd))}–${fmt(P*Math.exp(tr.sd))}）`:`±${(tr.sd*100).toFixed(1)}%`;
+      $('tRange').textContent=(P?`±${(tr.sd*100).toFixed(1)}%（永豐賣出約 ${fmt(P*Math.exp(-tr.sd))}–${fmt(P*Math.exp(tr.sd))}）`:`±${(tr.sd*100).toFixed(1)}%`)+`｜60\u00a0日\u00a0±${(tr.sd60*100).toFixed(1)}%`;
       const T=srv&&srv.target>0?srv.target:(cfg.ttype!=='shop'&&parseFloat(cfg.target)>0?parseFloat(cfg.target):null);
       if(!P||!T)$('tTouch').textContent=T?'需要永豐牌價':'尚未設定目標（Telegram 傳 /target 價格）';
       else if(T>=P)$('tTouch').textContent=`目標 ${fmt(T)} 已在目前價位之上`;
-      else $('tTouch').textContent=`目標 ${fmt(T)} 需再跌 ${((1-T/P)*100).toFixed(1)}%｜5\u00a0日\u00a0${Math.round(touchProb(P,T,tr.sd,5)*100)}%｜20\u00a0日\u00a0${Math.round(touchProb(P,T,tr.sd,20)*100)}%`;
+      else $('tTouch').textContent=`目標 ${fmt(T)} 需再跌 ${((1-T/P)*100).toFixed(1)}%｜5\u00a0日\u00a0${touchRange(P,T,tr,5)}｜20\u00a0日\u00a0${touchRange(P,T,tr,20)}`;
     }
   }
 
   // 準確度
   const stat=a=>{if(!a.length)return'尚無紀錄';const m=a.reduce((x,y)=>x+Math.abs(y.err),0)/a.length,mx=Math.max(...a.map(y=>Math.abs(y.err)));
     const mNT=a.reduce((x,y)=>x+Math.abs(y.act-y.pred),0)/a.length;return`${a.length} 筆｜平均 ${(m*100).toFixed(2)}%（${mNT.toFixed(1)} 元/克）｜最大 ${(mx*100).toFixed(2)}%`};
-  $('accN').textContent=stat(acc.filter(x=>x.gapH>=12));
+  {const an=acc.filter(x=>x.gapH>=12);$('accN').textContent=stat(an)+(an.length&&an.length<10?'｜樣本少':'');}
   $('accD').textContent=stat(acc.filter(x=>x.gapH<12));
   const L=acc[acc.length-1];
   $('accL').textContent=L?`${tStr(L.ts)}｜預估 ${fmt(L.pred)} → 實際 ${fmt(L.act)}（${pct(L.err)}）`:'--';
@@ -541,7 +552,7 @@ function render(){
   $('wc').textContent=`${wm.toFixed(3)} 台錢 = ${wg.toFixed(2)} 公克`;
   $('mat').textContent=fmt(mat); $('tot').textContent=ok?'NT$ '+fmt(tot):'--';
   $('avg').textContent=ok&&wm>0?fmt(tot/wm):'--';
-  $('be').textContent=ok&&wm>0?'NT$ '+fmt(tot/(wm*cfg.scrap/100)):'--';
+  $('be').textContent=ok&&wm>0?'NT$ '+fmt(tot/(wm*P_SCRAP/100)):'--';
 }
 
 /* ---------- 永豐資料解析 ---------- */
@@ -608,7 +619,7 @@ function bindCfg(id,key,num=true){
   const el=$(id); el.value=cfg[key];
   el.addEventListener('input',()=>{const v=num?parseFloat(el.value):el.value;if(num&&!isFinite(v))return;cfg[key]=v;wr('gold_cfg_v2',cfg);if(key==='poll'){cd=v}render()});
 }
-bindCfg('cPrem','premium');bindCfg('cScrap','scrap');bindCfg('cBar','bar');bindCfg('cFx','fxSpread');bindCfg('cStale','staleMin');bindCfg('cFxStale','fxStaleH');bindCfg('cPoll','poll');bindCfg('cSinopac','sinopacUrl',false);
+bindCfg('cAuto','autoShop',false);bindCfg('cPrem','premium');bindCfg('cScrap','scrap');bindCfg('cBar','bar');bindCfg('cFx','fxSpread');bindCfg('cStale','staleMin');bindCfg('cFxStale','fxStaleH');bindCfg('cPoll','poll');bindCfg('cSinopac','sinopacUrl',false);
 $('ttype').value=cfg.ttype; $('target').value=cfg.target;
 $('ttype').addEventListener('change',()=>{cfg.ttype=$('ttype').value;wr('gold_cfg_v2',cfg);was=false;render()});
 $('target').addEventListener('input',()=>{cfg.target=$('target').value;wr('gold_cfg_v2',cfg);was=false;render()});
