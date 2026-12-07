@@ -51,6 +51,11 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
 .sum>.lbl{white-space:nowrap;flex-shrink:0}
 .sum>:last-child:not(.lbl){text-align:right;white-space:pre-line}
 .hint{font-size:11px;color:var(--t2);margin-top:6px}
+.sig{border:1px solid var(--bd);border-radius:10px;padding:12px;background:var(--in)}
+.sig.up{border-color:var(--up);background:rgba(239,68,68,.10)}
+.sig.dn{border-color:var(--dn);background:rgba(16,185,129,.10)}
+.sigT{font-size:17px;font-weight:800;line-height:1.4}
+.sig.up .sigT{color:var(--up)}.sig.dn .sigT{color:var(--dn)}
 .posbar{position:relative;height:6px;border-radius:3px;margin:8px 0 2px;background:linear-gradient(90deg,var(--dn),#334155 50%,var(--up))}
 .posbar i{position:absolute;top:-4px;width:4px;height:14px;border-radius:2px;background:var(--t);transform:translateX(-2px);display:none}
 details.more{margin-top:6px}
@@ -166,21 +171,20 @@ details.more .hint{margin-top:4px}
 </section>
 
 <section class="card" data-tab="home">
-  <h2>永豐下次牌價預估（收盤後即為隔日開盤預估）</h2>
-  <div class="row" style="margin-bottom:8px">
-    <span id="baseAge" class="chip wrap none">尚無基準</span>
-    <button id="btnBase" type="button">以此刻為基準</button>
-  </div>
-  <div class="grid">
-    <div class="box"><div class="lbl">國際換算漲跌（相對永豐上次調價那一刻）</div><div id="chg" class="num big">--</div><div id="chgSub" class="sub"></div></div>
-    <div class="box"><div class="lbl">銀樓預估賣出 / 台錢</div><div id="fShop" class="num">--</div><div id="fShopD" class="sub"></div></div>
-  </div>
-  <div class="grid" style="margin-top:10px">
-    <div class="box"><div class="lbl">永豐預估賣出 / 克</div><div id="fPbS" class="num">--</div><div id="fPbSD" class="sub"></div></div>
-    <div class="box"><div class="lbl">永豐預估買進 / 克</div><div id="fPbB" class="num">--</div><div id="fPbBD" class="sub"></div></div>
+  <h2>永豐下次牌價</h2>
+  <div id="sig" class="sig"><div id="sigT" class="sigT">--</div><div id="sigD" class="sub"></div></div>
+  <div class="box" style="margin-top:10px">
+    <div class="sum"><span class="lbl">預估賣出（你買）</span><span id="fPbS">--</span></div>
+    <div class="sum"><span class="lbl">預估買進（你賣）</span><span id="fPbB">--</span></div>
   </div>
   <div id="baseNote" class="warn"></div>
-  <details class="more"><summary></summary><div class="hint">基準＝永豐最後一次調價時的國際金價與匯率，由永豐的美元牌價推算，不需要一直開著頁面。只要偶爾在平日 09:00–15:30 打開一下，工具就會自動校正；剛好碰上永豐調價時會直接記錄當下報價，更準。收盤後、週末、假日牌價不變，基準就自然停在最後一次調價。「以此刻為基準」只在想手動覆蓋時使用，平常不必按。</div></details>
+  <details class="more"><summary></summary><div class="hint">
+    <div class="row" style="margin:6px 0 8px"><span id="baseAge" class="chip wrap none">尚無基準</span><button id="btnBase" type="button" style="padding:4px 10px;font-size:12px">以此刻為基準</button></div>
+    <div>國際換算漲跌（相對永豐上次調價）：<b id="chg">--</b></div>
+    <div id="chgSub"></div>
+    <div>銀樓預估賣出：<b id="fShop">--</b> / 錢　<span id="fShopD"></span></div>
+    <div style="margin-top:8px">永豐不是即時跟著國際金價調價。這裡比較「永豐上次調價那一刻」和「現在」的國際金價與匯率，推算永豐下一次調價的方向；收盤後就是下個營業日開盤的預估。變動在 ±0.3% 以內時和預估誤差差不多，視為沒有訊號。基準會由中繼站自動記錄，「以此刻為基準」只在想手動覆蓋時使用。</div>
+  </div></details>
 
   <div class="box" style="margin-top:10px">
     <div class="sum"><span class="lbl" style="font-weight:700;color:var(--t)">預估準確度（實測紀錄）</span><button id="btnAccClr" type="button" style="padding:2px 8px;font-size:11px">清除紀錄</button></div>
@@ -465,33 +469,51 @@ function render(){
   $('pbLoss').textContent=pbOk?fmt((ps-pbu)*g):'--';
   $('pbBE').textContent=pbOk?fmt(ps-pbu):'--';
 
-  // 預估
-  const r=ratio(), chg=r?r-1:null, bOk=baseOk();
+  // 預估：有訊號（超過 ±0.3%）才顯眼
+  const r=ratio(), chg=r?r-1:null, bOk=baseOk(), SIG=.003;
   const cls=v=>v>0?'tu':v<0?'td':'';
-  $('chg').className='num big '+(chg==null?'':cls(Math.round(chg*1e4)));
+  $('chg').className=chg==null?'':cls(Math.round(chg*1e4));
   $('chg').textContent=chg==null?'--':pct(chg);
   if(base.xau){
     $('baseAge').className='chip wrap '+(bOk?'ok':'stale');
     $('baseAge').textContent=`基準：${base.method}・${tStr(base.ts)}${base.sell?'・對應牌價 '+fmt(base.sell)+'/'+fmt(base.buy):''}`;
     const bg=gramOf(base.xau,base.fx);
-    $('chgSub').textContent=`基準：金價 ${base.xau.toFixed(1)}、匯率 ${base.fx.toFixed(3)}（換算 NT$ ${fmt(bg)}/克）→ 現在 ${fmt(gram)}`;
+    $('chgSub').textContent=`基準金價 ${base.xau.toFixed(1)}、匯率 ${base.fx.toFixed(3)}（NT$ ${fmt(bg)}/克）→ 現在 ${fmt(gram)}`;
   }else{
     $('baseAge').className='chip wrap none';$('baseAge').textContent='尚無基準';$('chgSub').textContent='';
   }
   let note='';
   if(!pbOk)note='請先取得永豐牌價';
   else if(!base.xau||!bOk)note=pb.usd?'尚未校正：請在平日 09:00–15:30 打開一次頁面（停留約 1 分鐘），之後任何時間打開都能預估。':'目前牌價沒有美元報價，無法推算基準；可在永豐剛調價時按「以此刻為基準」。';
-  else if(ageMin(base.ts)>1200)note='距基準超過 20 小時（跨週末或假日），漲跌為累積變動。';
   $('baseNote').textContent=note;
 
   const baseShop=base.xau?gramOf(base.xau,base.fx)*MACE*(1+P_PREM/100):null;
   $('fShop').textContent=shop!=null?'NT$ '+fmt(shop):'--';
   $('fShopD').textContent=shop!=null&&baseShop?`相對基準 ${sgnN(shop-baseShop)} 元/錢`:'';
   const fPbS=pbOk&&bOk&&r?base.sell*r:null, fPbB=pbOk&&bOk&&r?base.buy*r:null;
-  $('fPbS').textContent=fPbS!=null?'NT$ '+fmt(fPbS):'--';
-  $('fPbB').textContent=fPbB!=null?'NT$ '+fmt(fPbB):'--';
-  $('fPbSD').textContent=fPbS!=null?`相對目前牌價 ${fmt(ps)}：${sgnN(fPbS-ps)} 元`:'';
-  $('fPbBD').textContent=fPbB!=null?`相對目前牌價 ${fmt(pbu)}：${sgnN(fPbB-pbu)} 元`:'';
+  $('fPbS').textContent=fPbS!=null?`NT$ ${fmt(fPbS)}（目前 ${fmt(ps)}，${sgnN(fPbS-ps)}）`:'--';
+  $('fPbB').textContent=fPbB!=null?`NT$ ${fmt(fPbB)}（目前 ${fmt(pbu)}，${sgnN(fPbB-pbu)}）`:'--';
+  {
+    const T=tpe(), open=inWin(), d=fPbS!=null?Math.round(Math.abs(fPbS-ps)):null;
+    const nextDay=(T.wd==='Sat'||T.wd==='Sun'||(T.wd==='Fri'&&T.min>930))?'下週一開盤':(T.min<540?'今天開盤':'明天開盤');
+    const box=$('sig'); let t='--', dd='';
+    if(chg==null||fPbS==null){ t='暫時無法預估'; dd=note; box.className='sig'; }
+    else if(Math.abs(chg)<SIG){
+      box.className='sig';
+      t=open?'永豐牌價已跟上國際行情':`${nextDay}預估和目前牌價差不多`;
+      dd=`國際換算 ${pct(chg)}，預估相差約 ${d} 元/克，在誤差範圍內。`+(open?'現在買或晚點買差不多。':'');
+    }else if(chg>0){
+      box.className='sig up';
+      t=open?`▲ 國際已漲 ${pct(chg)}，永豐還沒跟上`:`▲ ${nextDay}預估變貴 ${pct(chg)}`;
+      dd=open?`下次調價可能貴約 ${d} 元/克。若今天要買，現在買較划算。`:`約貴 ${d} 元/克（預估賣出 ${fmt(fPbS)}）。開盤前國際行情還會變動。`;
+    }else{
+      box.className='sig dn';
+      t=open?`▼ 國際已跌 ${pct(chg)}，永豐還沒跟上`:`▼ ${nextDay}預估便宜 ${pct(chg).replace('-','')}`;
+      dd=open?`下次調價可能便宜約 ${d} 元/克。若今天要買，可等永豐調價後再買。`:`約便宜 ${d} 元/克（預估賣出 ${fmt(fPbS)}），可以等開盤再買。`;
+    }
+    if(chg!=null&&base.xau&&ageMin(base.ts)>1200)dd+=' 距上次調價超過 20 小時，為累積變動。';
+    $('sigT').textContent=t;$('sigD').textContent=dd;
+  }
 
   // 走勢參考
   {
