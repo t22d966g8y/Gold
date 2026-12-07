@@ -2,12 +2,17 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>台灣金價監測 v3</title>
 <style>
 :root{--bg:#0f172a;--s:#1e293b;--in:#0b1120;--bd:rgba(148,163,184,.18);--t:#f8fafc;--t2:#94a3b8;--gold:#fbbf24;--up:#ef4444;--dn:#10b981;--warn:#f59e0b}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,"Noto Sans TC","Segoe UI",sans-serif;background:var(--bg);color:var(--t);line-height:1.5;padding:12px 12px 40px}
+body{font-family:-apple-system,"Noto Sans TC","Segoe UI",sans-serif;background:var(--bg);color:var(--t);line-height:1.5;padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+[data-tab]{display:none}[data-tab].show{display:block}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:rgba(15,23,42,.96);border-top:1px solid var(--bd);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tabs button{background:transparent;border:0;border-radius:10px;padding:10px 0;font-size:14px;color:var(--t2)}
+.tabs button.on{background:var(--s);color:var(--gold)}
+@media(min-width:900px){.tabs{left:50%;right:auto;width:520px;transform:translateX(-50%);bottom:12px;border:1px solid var(--bd);border-radius:14px}}
 main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .card{background:var(--s);border:1px solid var(--bd);border-radius:12px;padding:14px}
 h2{font-size:14px;margin-bottom:10px}
@@ -46,6 +51,8 @@ details summary{cursor:pointer;font-size:14px;font-weight:700}
 .sum>.lbl{white-space:nowrap;flex-shrink:0}
 .sum>:last-child:not(.lbl){text-align:right}
 .hint{font-size:11px;color:var(--t2);margin-top:6px}
+.posbar{position:relative;height:6px;border-radius:3px;margin:8px 0 2px;background:linear-gradient(90deg,var(--dn),#334155 50%,var(--up))}
+.posbar i{position:absolute;top:-4px;width:4px;height:14px;border-radius:2px;background:var(--t);transform:translateX(-2px);display:none}
 details.more{margin-top:6px}
 details.more summary{font-size:11.5px;font-weight:600;color:var(--t2);list-style:none}
 details.more summary::-webkit-details-marker{display:none}
@@ -70,7 +77,7 @@ details.more .hint{margin-top:4px}
   <div id="msgErr" class="err"></div>
 </section>
 
-<section class="card" id="alert">
+<section class="card" id="alert" data-tab="home">
   <div id="alertT" style="font-weight:700">目標買價：尚未設定</div>
   <div id="alertD" class="sub">選擇比對的價格並輸入目標價，打開頁面就會顯示距離目標還差多少。</div>
   <div class="row" style="margin-top:8px">
@@ -80,7 +87,22 @@ details.more .hint{margin-top:4px}
   <details class="more"><summary></summary><div class="hint">手機到價推播請在 Telegram 對機器人傳 /target 價格（永豐賣出價，每克），由中繼站每分鐘檢查，頁面不用開著。這裡的目標只在打開頁面時比對；電腦上開著頁面時，到價會響鈴、分頁標題變成「🔔 已到價」。</div></details>
 </section>
 
-<section class="card">
+<section class="card" data-tab="trend">
+  <h2>走勢參考（統計數據，不是預測）</h2>
+  <div class="grid">
+    <div class="box"><div class="lbl">近 90 天價格位置</div><div id="tPos" class="num">--</div>
+      <div class="posbar"><i id="tPosM"></i></div><div id="tPosD" class="sub"></div></div>
+    <div class="box"><div class="lbl">趨勢（20 日 vs 60 日均線）</div><div id="tTrend" class="num">--</div><div id="tTrendD" class="sub"></div></div>
+  </div>
+  <div class="box" style="margin-top:10px">
+    <div class="sum"><span class="lbl">一天常見波動</span><span id="tRange">--</span></div>
+    <div class="sum"><span class="lbl">觸及目標機率</span><span id="tTouch">--</span></div>
+  </div>
+  <div id="tNote" class="warn"></div>
+  <details class="more"><summary></summary><div class="hint">資料：中繼站每天抓 Yahoo 一年的黃金期貨（GC=F）與美元兌台幣日線，換算成台幣每克。<br>・價格位置：目前國際換算價在近 90 天最低到最高之間的位置，0% 是最低、100% 是最高。<br>・趨勢：20 日均線比 60 日均線高 0.5% 以上算偏多、低 0.5% 以上算偏空，其餘算盤整。這是描述過去，不代表接下來會延續。<br>・一天常見波動：依近 20 個交易日的波動估算，大約 3 天裡有 2 天的漲跌會落在這個範圍內。<br>・觸及目標機率：假設價格不偏漲也不偏跌、只依近期波動隨機變動，估算期間內至少碰到一次目標價的機率。用來判斷目標設得是否實際，不是預測。目標優先採用 Telegram 的 /target，沒有時才用這頁上方的永豐目標。<br>以上只是統計參考，不是投資建議。</div></details>
+</section>
+
+<section class="card" data-tab="trend">
   <h2>國際報價</h2>
   <div class="grid">
     <div class="box">
@@ -97,7 +119,7 @@ details.more .hint{margin-top:4px}
   </div>
 </section>
 
-<section class="card">
+<section class="card" data-tab="trend">
   <h2>換算牌價（1 台錢 = 3.75 公克）</h2>
   <div class="grid">
     <div class="box">
@@ -113,7 +135,7 @@ details.more .hint{margin-top:4px}
   <div class="sub">估計回收（<span id="scrapP"></span>% / <span id="barP"></span>%）：飾金 NT$ <span id="scrap">--</span> ｜ 條塊 NT$ <span id="bar">--</span> / 台錢。實際依店家報價為準。</div>
 </section>
 
-<section class="card">
+<section class="card" data-tab="bank">
   <h2>永豐黃金存摺</h2>
   <div class="row" style="margin-bottom:8px">
     <a class="btn" href="https://bank.sinopac.com/MMA8/bank/html/rate/bank_GoldRemittance.html" target="_blank" rel="noopener noreferrer">開啟官網牌價頁</a>
@@ -142,7 +164,7 @@ details.more .hint{margin-top:4px}
   </div>
 </section>
 
-<section class="card">
+<section class="card" data-tab="home">
   <h2>永豐下次牌價預估（收盤後即為隔日開盤預估）</h2>
   <div class="row" style="margin-bottom:8px">
     <span id="baseAge" class="chip wrap none">尚無基準</span>
@@ -168,7 +190,7 @@ details.more .hint{margin-top:4px}
   </div>
 </section>
 
-<section class="card">
+<section class="card" data-tab="tools">
   <h2>小金豆／金飾試算</h2>
   <div class="row" style="margin-bottom:8px" id="presets">
     <button data-w="1" data-u="gram" data-f="250" class="on">1 公克</button><button data-w="0.1" data-f="180">0.1 錢</button><button data-w="0.5" data-f="400">0.5 錢</button><button data-w="1" data-f="600">1 錢</button>
@@ -187,7 +209,7 @@ details.more .hint{margin-top:4px}
   </div>
 </section>
 
-<details class="card" id="cfgBox">
+<details class="card" id="cfgBox" data-tab="tools" open>
   <summary>參數設定（所有假設值集中在這裡）</summary>
   <div class="cfg">
     <div><label>銀樓溢價 %</label><input id="cPrem" type="number" step="0.1"></div>
@@ -202,6 +224,9 @@ details.more .hint{margin-top:4px}
   <details class="more"><summary></summary><div class="hint">這些都是你自己的估計，不是官方數值。請依常去店家與銀行實際報價調整，設定會存在此瀏覽器。</div></details>
 </details>
 
+<nav class="tabs" id="tabs">
+  <button data-t="home">總覽</button><button data-t="trend">走勢</button><button data-t="bank">永豐</button><button data-t="tools">工具</button>
+</nav>
 <div class="hint" style="text-align:center">報價僅供參考，交易以銀行、銀樓實際成交價為準。匯率為中間價。</div>
 </main>
 
@@ -361,6 +386,21 @@ function softCal(){
   wr('gold_cal_v3',cal);
 }
 
+/* ---------- 走勢統計（與中繼站相同算法） ---------- */
+function trendStats(g,nowG){
+  if(!g||g.length<61||!nowG)return null;
+  const h=g.map(x=>x[1]), s=h.concat([nowG]);
+  const w=s.slice(-90), hi=Math.max(...w), lo=Math.min(...w);
+  const ma=n=>s.slice(-n).reduce((a,b)=>a+b,0)/n, ma20=ma(20), ma60=ma(60);
+  const r=[];for(let i=h.length-20;i<h.length;i++)r.push(Math.log(h[i]/h[i-1]));
+  const m=r.reduce((a,b)=>a+b,0)/r.length, sd=Math.sqrt(r.reduce((a,b)=>a+(b-m)**2,0)/(r.length-1));
+  return{pos:hi>lo?(nowG-lo)/(hi-lo):.5,fromHi:nowG/hi-1,fromLo:nowG/lo-1,hi,lo,ma20,ma60,vsMa20:nowG/ma20-1,
+    trend:ma20>ma60*1.005?'中期偏多':ma20<ma60*.995?'中期偏空':'盤整',sd};
+}
+function Phi(x){const z=Math.abs(x)/Math.SQRT2,t=1/(1+.3275911*z);
+  const e=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-z*z);return x>=0?(1+e)/2:(1-e)/2}
+const touchProb=(P,T,sd,n)=>T>=P?1:Math.min(1,2*Phi(Math.log(T/P)/(sd*Math.sqrt(n))));
+
 /* ---------- 計算與顯示 ---------- */
 function render(){
   setChip($('stG'),mkt.xau,cfg.staleMin);
@@ -441,6 +481,30 @@ function render(){
   $('fPbB').textContent=fPbB!=null?'NT$ '+fmt(fPbB):'--';
   $('fPbSD').textContent=fPbS!=null?`相對目前牌價 ${fmt(ps)}：${sgnN(fPbS-ps)} 元`:'';
   $('fPbBD').textContent=fPbB!=null?`相對目前牌價 ${fmt(pbu)}：${sgnN(fPbB-pbu)} 元`:'';
+
+  // 走勢參考
+  {
+    const tr=trendStats(srv&&srv.hist&&srv.hist.g,ok?xau/OZ*fxRaw:null);
+    const P=fPbS!=null?fPbS:(pbOk?ps:null);
+    if(!tr){
+      ['tPos','tTrend'].forEach(i=>$(i).textContent='--');['tPosD','tTrendD'].forEach(i=>$(i).textContent='');
+      $('tRange').textContent='--';$('tTouch').textContent='--';$('tPosM').style.display='none';
+      $('tNote').textContent=srv&&srv.hist?'':'尚無歷史資料：需要中繼站更新到最新版（每天會自動抓一次）。';
+    }else{
+      $('tNote').textContent='';
+      $('tPos').textContent=Math.round(tr.pos*100)+'%';
+      $('tPosM').style.display='block';$('tPosM').style.left=Math.max(0,Math.min(100,tr.pos*100))+'%';
+      $('tPosD').textContent=`距 90 天高點 ${pct(tr.fromHi,1)}｜距低點 ${pct(tr.fromLo,1)}`;
+      $('tTrend').textContent=tr.trend;
+      $('tTrend').className='num '+(tr.trend==='中期偏多'?'tu':tr.trend==='中期偏空'?'td':'');
+      $('tTrendD').textContent=`20 日均線 ${tr.ma20>=tr.ma60?'高於':'低於'} 60 日 ${pct(tr.ma20/tr.ma60-1,1)}｜現價相對 20 日均線 ${pct(tr.vsMa20,1)}`;
+      $('tRange').textContent=P?`±${(tr.sd*100).toFixed(1)}%（永豐賣出約 ${fmt(P*Math.exp(-tr.sd))}–${fmt(P*Math.exp(tr.sd))}）`:`±${(tr.sd*100).toFixed(1)}%`;
+      const T=srv&&srv.target>0?srv.target:(cfg.ttype!=='shop'&&parseFloat(cfg.target)>0?parseFloat(cfg.target):null);
+      if(!P||!T)$('tTouch').textContent=T?'需要永豐牌價':'尚未設定目標（Telegram 傳 /target 價格）';
+      else if(T>=P)$('tTouch').textContent=`目標 ${fmt(T)} 已在目前價位之上`;
+      else $('tTouch').textContent=`目標 ${fmt(T)} 需再跌 ${((1-T/P)*100).toFixed(1)}%｜5\u00a0日\u00a0${Math.round(touchProb(P,T,tr.sd,5)*100)}%｜20\u00a0日\u00a0${Math.round(touchProb(P,T,tr.sd,20)*100)}%`;
+    }
+  }
 
   // 準確度
   const stat=a=>{if(!a.length)return'尚無紀錄';const m=a.reduce((x,y)=>x+Math.abs(y.err),0)/a.length,mx=Math.max(...a.map(y=>Math.abs(y.err)));
@@ -577,6 +641,15 @@ document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('clic
 ['w','u','fee'].forEach(id=>$(id).addEventListener('input',render));
 
 $('btnRefresh').addEventListener('click',refresh);
+function showTab(t){
+  if(!document.querySelector(`[data-tab="${t}"]`))t='home';
+  document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('show',e.dataset.tab===t));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  try{localStorage.setItem('gold_tab',t)}catch(e){}
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
+showTab((()=>{try{return localStorage.getItem('gold_tab')||'home'}catch(e){return 'home'}})());
 
 
 
